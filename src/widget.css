@@ -1,0 +1,575 @@
+:root {
+  --surface: rgba(243, 243, 243, 0.94);
+  --surface-docked: rgba(243, 243, 243, 0.92);
+  --surface-edge: rgba(15, 23, 42, 0.14);
+  --header: rgba(255, 255, 255, 0.45);
+  --pill-bg: rgba(15, 23, 42, 0.07);
+  --track-bg: rgba(15, 23, 42, 0.16);
+  --ring-track: rgba(15, 23, 42, 0.16);
+  --title: #0f172a;
+  --label: #475569;
+  --muted: #64748b;
+  --rule: rgba(15, 23, 42, 0.09);
+  --hover: rgba(15, 23, 42, 0.08);
+  --ok: #059669;
+  --ok-ring: #10b981;
+  --warning: #d97706;
+  --warning-ring: #f59e0b;
+  --low: #ea580c;
+  --low-ring: #f97316;
+  --critical: #e11d48;
+  --critical-ring: #f43f5e;
+  --bar-text: #ffffff;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --surface: rgba(28, 28, 28, 0.94);
+  --surface-docked: rgba(28, 28, 28, 0.92);
+  --surface-edge: rgba(255, 255, 255, 0.09);
+  --header: rgba(255, 255, 255, 0.04);
+  --pill-bg: rgba(255, 255, 255, 0.08);
+  --track-bg: rgba(255, 255, 255, 0.11);
+  --ring-track: rgba(255, 255, 255, 0.14);
+  --title: #f1f5f9;
+  --label: #cbd5e1;
+  --muted: #94a3b8;
+  --rule: rgba(255, 255, 255, 0.08);
+  --hover: rgba(255, 255, 255, 0.12);
+  --ok: #059669;
+  --ok-ring: #34d399;
+  --warning: #d97706;
+  --warning-ring: #fbbf24;
+  --low: #ea580c;
+  --low-ring: #fb923c;
+  --critical: #e11d48;
+  --critical-ring: #f43f5e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--title);
+  font-family: var(--font);
+  user-select: none;
+  cursor: default;
+}
+
+body {
+  padding: 6px;
+}
+
+.widget {
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px);
+}
+
+.widget-head {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--header);
+}
+
+.widget-title {
+  color: var(--title);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.widget-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-controls {
+  display: flex;
+  gap: 2px;
+  margin-left: 6px;
+}
+
+.widget-controls button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  place-items: center;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+#strip-style,
+#taskbar-overlay {
+  display: none;
+}
+
+:root[data-mode="strip"] #strip-style,
+:root[data-mode="strip"] #taskbar-overlay {
+  display: grid;
+}
+
+:root[data-taskbar-overlay="true"] #taskbar-overlay {
+  background: var(--hover);
+  color: var(--ok-ring);
+}
+
+.style-rings-icon {
+  display: none;
+}
+
+:root[data-strip-style="rings"] .style-bars-icon {
+  display: none;
+}
+
+:root[data-strip-style="rings"] .style-rings-icon {
+  display: block;
+}
+
+.widget-controls button:hover {
+  background: var(--hover);
+  color: var(--title);
+}
+
+.widget-controls button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: -1px;
+}
+
+.widget-controls svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.unlock-icon {
+  display: none;
+}
+
+:root[data-locked="true"] .lock-icon {
+  display: none;
+}
+
+:root[data-locked="true"] .unlock-icon {
+  display: block;
+}
+
+.widget-providers {
+  min-height: 36px;
+}
+
+.widget-provider {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.widget-provider:last-child {
+  border-bottom: 0;
+}
+
+.widget-provider.cached {
+  opacity: 0.78;
+}
+
+.provider-identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+}
+
+.provider-name {
+  overflow: hidden;
+  color: var(--title);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cached-label {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.widget-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* ── Horizontal gauge bar with % inside ───────────────────────────────────── */
+
+.metric-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 112px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--track-bg);
+}
+
+.metric-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 5px;
+  background: var(--ok);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.metric-bar.warning .metric-bar-fill {
+  background: var(--warning);
+}
+
+.metric-bar.low .metric-bar-fill {
+  background: var(--low);
+}
+
+.metric-bar.critical .metric-bar-fill {
+  background: var(--critical);
+}
+
+.metric-bar.is-out {
+  box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.78);
+}
+
+.metric-bar.unavailable {
+  justify-content: center;
+  color: var(--muted);
+}
+
+.metric-bar-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 0 7px;
+  color: var(--bar-text);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+}
+
+.metric-bar.unavailable .metric-bar-content {
+  color: var(--muted);
+  text-shadow: none;
+}
+
+.metric-bar-period {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.92;
+  text-overflow: ellipsis;
+}
+
+.metric-bar-pct {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.provider-state {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.provider-state.problem {
+  color: var(--critical-ring);
+}
+
+.widget-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ── Strip mode (floating & taskbar-blended) ──────────────────────────────── */
+
+:root[data-mode="strip"] body {
+  padding: 2px 4px;
+}
+
+:root[data-mode="strip"] .widget {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  border-radius: 7px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: move;
+}
+
+:root[data-mode="strip"] .widget-head {
+  order: 2;
+  flex: 0 0 auto;
+  height: 100%;
+  min-height: 0;
+  padding: 0 5px;
+  border-bottom: 0;
+  border-left: 1px solid var(--rule);
+  background: transparent;
+}
+
+:root[data-mode="strip"] .widget-title,
+:root[data-mode="strip"] .widget-status,
+:root[data-mode="strip"] #lock-widget,
+:root[data-mode="strip"] .cached-label {
+  display: none;
+}
+
+:root[data-mode="strip"] .widget-controls {
+  gap: 2px;
+  margin-left: 0;
+}
+
+:root[data-mode="strip"] .widget-controls button {
+  width: 21px;
+  height: 21px;
+}
+
+:root[data-mode="strip"] .widget-providers {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:root[data-mode="strip"] .widget-provider {
+  flex: 0 0 auto;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  column-gap: 7px;
+  height: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 8px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 0;
+}
+
+:root[data-mode="strip"] .widget-provider:last-child {
+  border-right: 0;
+}
+
+:root[data-mode="strip"] .provider-name {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--pill-bg);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+}
+
+:root[data-mode="strip"] .widget-metrics {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+}
+
+:root[data-mode="strip"] .metric-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root[data-mode="strip"] .widget-metrics.single .metric-bar {
+  width: 78px;
+  min-width: 78px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+:root[data-mode="strip"] .widget-metrics.single .metric-bar-content {
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+
+:root[data-mode="strip"] .widget-metrics.stacked .metric-bar {
+  width: 86px;
+  min-width: 86px;
+  height: 15px;
+  border-radius: 4px;
+}
+
+:root[data-mode="strip"] .widget-metrics.stacked .metric-bar-fill {
+  border-radius: 3px;
+}
+
+:root[data-mode="strip"] .widget-metrics.stacked .metric-bar-content {
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+
+:root[data-mode="strip"] .widget-metrics.stacked .metric-bar-period {
+  font-size: 9px;
+}
+
+:root[data-mode="strip"] .widget-empty {
+  align-self: center;
+  padding: 0 12px;
+}
+
+/* ── Strip Style D1: Concentric SVG radial rings ──────────────────────────── */
+
+:root[data-mode="strip"] .widget-provider.ring-provider {
+  grid-template-columns: max-content;
+  padding: 0 7px;
+}
+
+.ring-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ring-badge {
+  position: relative;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+}
+
+.ring-svg {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--ring-track);
+}
+
+.ring-track.is-out {
+  stroke: rgba(244, 63, 94, 0.55);
+}
+
+.ring-track.ring-problem {
+  stroke: var(--critical-ring);
+  stroke-dasharray: 4 3;
+}
+
+.ring-arc {
+  fill: none;
+  stroke: var(--ok-ring);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s ease, stroke 0.25s ease;
+}
+
+.ring-arc.warning {
+  stroke: var(--warning-ring);
+}
+
+.ring-arc.low {
+  stroke: var(--low-ring);
+}
+
+.ring-arc.critical {
+  stroke: var(--critical-ring);
+}
+
+.ring-label {
+  position: absolute;
+  color: var(--title);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* ── Seamless Windows 11 Taskbar-Blended Docked Mode ──────────────────────── */
+
+:root[data-mode="strip"][data-taskbar-overlay="true"] body {
+  padding: 0;
+}
+
+:root[data-mode="strip"][data-taskbar-overlay="true"] .widget {
+  height: 40px;
+  border-radius: 6px;
+  background: var(--surface-docked);
+  box-shadow: none;
+}
+
+:root[data-mode="strip"][data-taskbar-overlay="true"] .widget-metrics.stacked .metric-bar {
+  height: 16px;
+}
+
+:root[data-mode="strip"][data-taskbar-overlay="true"] .widget-controls button {
+  opacity: 0.55;
+}
+
+:root[data-mode="strip"][data-taskbar-overlay="true"] .widget-head:hover .widget-controls button,
+:root[data-mode="strip"][data-taskbar-overlay="true"] .widget-controls button:focus-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget {
+    backdrop-filter: none;
+  }
+
+  .metric-bar-fill,
+  .ring-arc,
+  .widget-controls button {
+    transition: none;
+  }
+}
