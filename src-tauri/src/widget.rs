@@ -20,11 +20,12 @@ const MAX_WIDGET_WIDTH: f64 = 360.0;
 const MIN_WIDGET_HEIGHT: f64 = 72.0;
 // Six configured providers plus the header need about 300 px. This is only a
 // clamp; the companion still shrinks to its measured content when fewer are on.
-const MAX_WIDGET_HEIGHT: f64 = 360.0;
+const MAX_WIDGET_HEIGHT: f64 = 560.0;
 const DEFAULT_STRIP_WIDTH: f64 = 560.0;
 const MIN_STRIP_WIDTH: f64 = 160.0;
 const MAX_STRIP_WIDTH: f64 = 900.0;
 const STRIP_HEIGHT: f64 = 40.0;
+const MAX_STRIP_HEIGHT: f64 = 64.0;
 const SCREEN_MARGIN: i32 = 24;
 const USER_DRAG_WINDOW: Duration = Duration::from_secs(30);
 const PROGRAMMATIC_MOVE_WINDOW: Duration = Duration::from_secs(5);
@@ -621,23 +622,19 @@ pub fn start_dragging(window: &WebviewWindow, state: &WidgetState) -> Result<(),
     Ok(())
 }
 
-pub fn resize(
-    window: &WebviewWindow,
-    state: &WidgetState,
-    width: f64,
-    height: f64,
-) -> Result<(), String> {
-    if window.label() != WINDOW_LABEL {
-        return Err("only the companion window can resize itself".to_string());
-    }
-    let preferences = state.snapshot()?;
-    let size = if preferences.strip {
+fn scaled_physical_size(strip: bool, width: f64, height: f64, dpr: f64) -> PhysicalSize<u32> {
+    let (clamped_width, clamped_height) = if strip {
         let width = if width.is_finite() {
             width.clamp(MIN_STRIP_WIDTH, MAX_STRIP_WIDTH)
         } else {
             DEFAULT_STRIP_WIDTH
         };
-        LogicalSize::new(width, STRIP_HEIGHT)
+        let height = if height.is_finite() && height > 0.0 {
+            height.clamp(STRIP_HEIGHT, MAX_STRIP_HEIGHT)
+        } else {
+            STRIP_HEIGHT
+        };
+        (width, height)
     } else {
         let width = if width.is_finite() {
             width.clamp(MIN_WIDGET_WIDTH, MAX_WIDGET_WIDTH)
@@ -649,8 +646,34 @@ pub fn resize(
         } else {
             DEFAULT_WIDGET_HEIGHT
         };
-        LogicalSize::new(width, height)
+        (width, height)
     };
+    let scale = if dpr.is_finite() && dpr > 0.0 {
+        dpr.clamp(0.5, 6.0)
+    } else {
+        1.0
+    };
+    PhysicalSize::new(
+        (clamped_width * scale).ceil() as u32,
+        (clamped_height * scale).ceil() as u32,
+    )
+}
+
+pub fn resize(
+    window: &WebviewWindow,
+    state: &WidgetState,
+    width: f64,
+    height: f64,
+    device_pixel_ratio: Option<f64>,
+) -> Result<(), String> {
+    if window.label() != WINDOW_LABEL {
+        return Err("only the companion window can resize itself".to_string());
+    }
+    let preferences = state.snapshot()?;
+    let dpr = device_pixel_ratio
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or_else(|| window.scale_factor().unwrap_or(1.0));
+    let size = scaled_physical_size(preferences.strip, width, height, dpr);
 
     state.suspend_position_updates(true);
     let result = (|| -> Result<(), String> {
@@ -1021,5 +1044,49 @@ mod tests {
             .collect();
         assert_eq!(entries, vec![std::ffi::OsString::from("widget.json")]);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scaled_physical_size_accounts_for_dpr_and_text_scale() {
+        assert_eq!(
+            scaled_physical_size(false, 244.0, 164.0, 1.0),
+            PhysicalSize::new(244, 164)
+        );
+        // 125% / 150% Windows TextScaleFactor or DPI scaling
+        assert_eq!(
+            scaled_physical_size(false, 244.0, 164.0, 1.25),
+            PhysicalSize::new(305, 205)
+        );
+        assert_eq!(
+            scaled_physical_size(true, 300.0, 42.0, 1.5),
+            PhysicalSize::new(450, 63)
+        );
+        // Strip height clamps between STRIP_HEIGHT and MAX_STRIP_HEIGHT before scaling
+        assert_eq!(
+            scaled_physical_size(true, 300.0, 20.0, 1.25),
+            PhysicalSize::new(375, 50)
+        );
+        assert_eq!(
+            scaled_physical_size(true, 300.0, 120.0, 1.0),
+            PhysicalSize::new(300, 64)
+        );
+        // Widget height clamps up to MAX_WIDGET_HEIGHT (560.0)
+        assert_eq!(
+            scaled_physical_size(false, 244.0, 480.0, 1.0),
+            PhysicalSize::new(244, 480)
+        );
+        assert_eq!(
+            scaled_physical_size(false, 244.0, 700.0, 1.0),
+            PhysicalSize::new(244, 560)
+        );
+        // Non-finite inputs fall back to defaults and scale 1.0
+        assert_eq!(
+            scaled_physical_size(false, f64::NAN, f64::INFINITY, f64::NAN),
+            PhysicalSize::new(DEFAULT_WIDGET_WIDTH as u32, DEFAULT_WIDGET_HEIGHT as u32)
+        );
+        assert_eq!(
+            scaled_physical_size(true, f64::NAN, f64::NEG_INFINITY, 0.0),
+            PhysicalSize::new(DEFAULT_STRIP_WIDTH as u32, STRIP_HEIGHT as u32)
+        );
     }
 }

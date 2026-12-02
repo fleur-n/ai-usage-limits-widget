@@ -235,8 +235,9 @@ fn resize_widget(
     state: State<'_, widget::WidgetState>,
     width: f64,
     height: f64,
+    device_pixel_ratio: Option<f64>,
 ) -> Result<(), String> {
-    widget::resize(&window, &state, width, height)
+    widget::resize(&window, &state, width, height, device_pixel_ratio)
 }
 
 #[tauri::command]

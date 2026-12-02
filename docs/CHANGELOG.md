@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ---
 
+## v0.4.1 - 2026-12-02
+
+- **Windows Text Size & Mixed-DPI Companion Sizing**: Resizes Desktop Widget and Strip using `PhysicalSize` scaled by `window.devicePixelRatio` (with live `dppx` change listener) and measures Strip/Widget heights dynamically so Windows Accessibility Text Size > 100% and mixed-DPI setups no longer clip content.
+- **Desktop Widget Width & Header Layout**: Fixed `metricsWidth()` summing vertically stacked bars horizontally in Desktop Widget mode (which had masked clipping for multi-window providers while leaving single-window providers like Codex Plus with zero slack), prevented `QUOTA DECK` title wrapping, raised `MAX_WIDGET_HEIGHT` to `560px`, and used `justify-content: safe center` in Strip mode to avoid left-edge clipping.
+- **Claude & Grok Free Companion Fixes**: Fixed `compactWindowLabel()` so Grok Free buckets keep their model/bucket names instead of count fragments, updated Strip Bars (`compactStripBarLabel()`) to show distinct scoped model names for Claude (`Sonnet`, `Opus`) rather than duplicate `7d` labels, and updated Strip Rings to chunk 3+ windows into additional concentric ring badges instead of dropping them.
+
+---
+
 ## v0.4.0 - 2026-12-02
 
 Personal fork based on [JoshuaWang2211/ai-quota-deck](https://github.com/JoshuaWang2211/ai-quota-deck) (`v0.3.6`):

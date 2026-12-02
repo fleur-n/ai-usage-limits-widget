@@ -1,8 +1,10 @@
 import {
   compactDurationLabel,
   compactProviderName,
+  compactStripBarLabel,
   compactWindowLabel,
   displayedPercent,
+  isKnownDurationLabel,
   quotaTone,
   usageDisplayLabel,
   visibleProviders,
@@ -218,10 +220,23 @@ function renderRingProvider(provider, quota) {
       );
     } else {
       for (const group of groups) {
-        const code = group.ringCode || defaultCode;
         const groupHeader = group.scope ? `${provider.name} · ${group.scope}` : header;
-        const lines = [groupHeader, stale, ...group.windows.map(windowTooltip)].filter(Boolean);
-        ringGroup.append(buildRingBadge(code, group.windows, lines));
+        for (let i = 0; i < group.windows.length; i += 2) {
+          const chunk = group.windows.slice(i, i + 2);
+          let code = group.ringCode;
+          if (!code) {
+            const [rawBase, rawScoped] = chunk[0].label.split("·");
+            const baseLabel = rawBase?.trim() || chunk[0].label;
+            const scopedLabel = rawScoped?.trim();
+            if (scopedLabel && isKnownDurationLabel(baseLabel)) {
+              code = scopedLabel.slice(0, 2).toUpperCase();
+            } else {
+              code = defaultCode;
+            }
+          }
+          const lines = [groupHeader, stale, ...chunk.map(windowTooltip)].filter(Boolean);
+          ringGroup.append(buildRingBadge(code, chunk, lines));
+        }
       }
     }
   }
@@ -273,21 +288,17 @@ function renderProvider(provider, quota) {
       if (groups.length === 1 && groups[0].windows.length === 1) {
         const win = groups[0].windows[0];
         metrics.classList.add("single");
-        metrics.append(renderMetric(win, `${groups[0].barPrefix}${compactDurationLabel(win)}`));
+        metrics.append(renderMetric(win, compactStripBarLabel(win, groups[0].barPrefix)));
       } else {
         metrics.classList.add("stacked");
         for (const group of groups) {
           for (let i = 0; i < group.windows.length; i += 2) {
             const stack = el("div", "metric-stack");
             const first = group.windows[i];
-            stack.append(
-              renderMetric(first, `${group.barPrefix}${compactDurationLabel(first)}`),
-            );
+            stack.append(renderMetric(first, compactStripBarLabel(first, group.barPrefix)));
             if (group.windows[i + 1]) {
               const second = group.windows[i + 1];
-              stack.append(
-                renderMetric(second, `${group.barPrefix}${compactDurationLabel(second)}`),
-              );
+              stack.append(renderMetric(second, compactStripBarLabel(second, group.barPrefix)));
             }
             metrics.append(stack);
           }
@@ -313,10 +324,11 @@ function scheduleResize() {
   resizeFrame = requestAnimationFrame(() => {
     resizeFrame = null;
     const width = preferences.strip ? stripContentWidth() : widgetContentWidth();
-    const height = preferences.strip
-      ? 40
-      : Math.ceil(widgetEl.getBoundingClientRect().height + 12);
-    void invoke("resize_widget", { width, height }).catch(() => {});
+    const bodyVertical = verticalExtras(document.body);
+    const measuredHeight = Math.ceil(widgetEl.getBoundingClientRect().height + bodyVertical);
+    const height = preferences.strip ? Math.max(40, measuredHeight) : measuredHeight;
+    const devicePixelRatio = window.devicePixelRatio || 1;
+    void invoke("resize_widget", { width, height, devicePixelRatio }).catch(() => {});
   });
 }
 
@@ -331,6 +343,16 @@ function horizontalExtras(node) {
     number(style.paddingRight) +
     number(style.borderLeftWidth) +
     number(style.borderRightWidth)
+  );
+}
+
+function verticalExtras(node) {
+  const style = getComputedStyle(node);
+  return (
+    number(style.paddingTop) +
+    number(style.paddingBottom) +
+    number(style.borderTopWidth) +
+    number(style.borderBottomWidth)
   );
 }
 
@@ -354,6 +376,13 @@ function visibleChildrenWidth(node) {
 function metricsWidth(metrics) {
   const metricsStyle = getComputedStyle(metrics);
   const metricsNodes = [...metrics.children];
+  if (metricsStyle.flexDirection === "column") {
+    return metricsNodes.reduce(
+      (max, node) =>
+        Math.max(max, Math.max(node.scrollWidth, Math.ceil(node.getBoundingClientRect().width))),
+      0,
+    );
+  }
   const gap = number(metricsStyle.columnGap || metricsStyle.gap);
   return metricsNodes.reduce(
     (total, node) =>
@@ -508,6 +537,20 @@ await listen("widget-theme-changed", ({ payload }) => {
   document.documentElement.dataset.theme = payload;
 });
 await listen("widget-preferences-changed", ({ payload }) => applyPreferences(payload));
+
+function watchDevicePixelRatio() {
+  const dpr = window.devicePixelRatio || 1;
+  matchMedia(`(resolution: ${dpr}dppx)`).addEventListener(
+    "change",
+    () => {
+      scheduleResize();
+      watchDevicePixelRatio();
+    },
+    { once: true },
+  );
+}
+
+watchDevicePixelRatio();
 
 applyPreferences(await invoke("widget_preferences").catch(() => preferences));
 render();

@@ -24,6 +24,10 @@ export function isSevenDayWindow(window_) {
   return window_.window_seconds === 7 * 24 * 60 * 60 || /^weekly\b/i.test(window_.label);
 }
 
+export function isKnownDurationLabel(baseLabel) {
+  return /^(session|daily|weekly|monthly)\b/i.test(baseLabel);
+}
+
 export function compactDurationLabel(window_) {
   const baseLabel = window_.label.split("·")[0]?.trim() || window_.label;
   const seconds = window_.window_seconds;
@@ -35,8 +39,23 @@ export function compactDurationLabel(window_) {
 }
 
 export function compactWindowLabel(window_) {
-  const scopedLabel = window_.label.split("·")[1]?.trim();
-  if (scopedLabel) return scopedLabel;
+  const [rawBase, rawScoped] = window_.label.split("·");
+  const baseLabel = rawBase?.trim() || window_.label;
+  const scopedLabel = rawScoped?.trim();
+  if (scopedLabel && isKnownDurationLabel(baseLabel)) return scopedLabel;
+  return compactDurationLabel(window_);
+}
+
+export function compactStripBarLabel(window_, barPrefix = "") {
+  if (barPrefix) {
+    return `${barPrefix}${compactDurationLabel(window_)}`;
+  }
+  const [rawBase, rawScoped] = window_.label.split("·");
+  const baseLabel = rawBase?.trim() || window_.label;
+  const scopedLabel = rawScoped?.trim();
+  if (scopedLabel && isKnownDurationLabel(baseLabel)) {
+    return scopedLabel;
+  }
   return compactDurationLabel(window_);
 }
 

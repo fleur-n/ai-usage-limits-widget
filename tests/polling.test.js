@@ -15,6 +15,7 @@ import {
 import {
   compactDurationLabel,
   compactProviderName,
+  compactStripBarLabel,
   compactWindowLabel,
   displayedPercent,
   quotaTone,
@@ -102,11 +103,30 @@ test("widget labels quota windows by duration rather than slot", () => {
   assert.equal(compactWindowLabel({ label: "Session (5h)", window_seconds: 18_000 }), "5h");
   assert.equal(compactWindowLabel({ label: "Weekly", window_seconds: 604_800 }), "7d");
   assert.equal(compactWindowLabel({ label: "Monthly", window_seconds: 2_592_000 }), "30d");
+  assert.equal(compactWindowLabel({ label: "Weekly · Sonnet", window_seconds: 604_800 }), "Sonnet");
+  assert.equal(compactWindowLabel({ label: "Fast · 2 / 2 left", window_seconds: null }), "Fast");
+  assert.equal(compactWindowLabel({ label: "Think · 1 / 2 left", window_seconds: null }), "Think");
   assert.equal(
     compactDurationLabel({ label: "Session (5h) · Gemini", window_seconds: 18_000 }),
     "5h",
   );
   assert.equal(compactDurationLabel({ label: "Weekly · Gemini", window_seconds: 604_800 }), "7d");
+
+  assert.equal(compactStripBarLabel({ label: "Session", window_seconds: 18_000 }), "5h");
+  assert.equal(compactStripBarLabel({ label: "Weekly", window_seconds: 604_800 }), "7d");
+  assert.equal(
+    compactStripBarLabel({ label: "Weekly · Sonnet", window_seconds: 604_800 }),
+    "Sonnet",
+  );
+  assert.equal(
+    compactStripBarLabel({ label: "Session (5h) · Gemini", window_seconds: 18_000 }, "G "),
+    "G 5h",
+  );
+  assert.equal(
+    compactStripBarLabel({ label: "Weekly · Claude+GPT", window_seconds: 604_800 }, "C "),
+    "C 7d",
+  );
+  assert.equal(compactStripBarLabel({ label: "Fast · 2 / 2 left", window_seconds: null }), "Fast");
 });
 
 test("widget prefers Grok's seven-day pool and falls back to real windows", () => {
