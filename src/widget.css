@@ -4,22 +4,27 @@
   --surface-edge: rgba(15, 23, 42, 0.14);
   --header: rgba(255, 255, 255, 0.45);
   --pill-bg: rgba(15, 23, 42, 0.07);
-  --track-bg: rgba(15, 23, 42, 0.16);
+  --track-bg: rgba(15, 23, 42, 0.08);
   --ring-track: rgba(15, 23, 42, 0.16);
   --title: #0f172a;
   --label: #475569;
   --muted: #64748b;
   --rule: rgba(15, 23, 42, 0.09);
   --hover: rgba(15, 23, 42, 0.08);
-  --ok: #059669;
+  --ok: #6ee7b7;
   --ok-ring: #10b981;
-  --warning: #d97706;
+  --warning: #fcd34d;
   --warning-ring: #f59e0b;
-  --low: #ea580c;
+  --low: #fdba74;
   --low-ring: #f97316;
-  --critical: #e11d48;
+  --critical: #fda4af;
   --critical-ring: #f43f5e;
-  --bar-text: #ffffff;
+  --bar-text: #0f172a;
+  --bar-shadow: none;
+  --bar-inset-border: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --bar-out-bg: rgba(254, 205, 211, 0.45);
+  --bar-out-border: inset 0 0 0 1.25px rgba(225, 29, 72, 0.75);
+  --bar-out-text: #9f1239;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
@@ -44,6 +49,12 @@
   --low-ring: #fb923c;
   --critical: #e11d48;
   --critical-ring: #f43f5e;
+  --bar-text: #ffffff;
+  --bar-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  --bar-inset-border: none;
+  --bar-out-bg: var(--track-bg);
+  --bar-out-border: inset 0 0 0 1px rgba(244, 63, 94, 0.78);
+  --bar-out-text: var(--bar-text);
 }
 
 * {
@@ -192,11 +203,11 @@ body {
 
 .widget-provider {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 86px minmax(0, 1fr);
   align-items: center;
-  column-gap: 10px;
+  column-gap: 8px;
   min-height: 36px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -239,6 +250,16 @@ body {
   min-width: 0;
 }
 
+.widget-metrics.grouped {
+  gap: 8px;
+}
+
+.widget-metric-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 /* ── Horizontal gauge bar with % inside ───────────────────────────────────── */
 
 .metric-bar {
@@ -246,11 +267,12 @@ body {
   display: flex;
   align-items: center;
   width: 100%;
-  min-width: 112px;
+  min-width: 140px;
   height: 22px;
   overflow: hidden;
   border-radius: 6px;
   background: var(--track-bg);
+  box-shadow: var(--bar-inset-border);
 }
 
 .metric-bar-fill {
@@ -274,7 +296,8 @@ body {
 }
 
 .metric-bar.is-out {
-  box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.78);
+  background: var(--bar-out-bg);
+  box-shadow: var(--bar-out-border);
 }
 
 .metric-bar.unavailable {
@@ -290,13 +313,17 @@ body {
   justify-content: space-between;
   gap: 6px;
   width: 100%;
-  padding: 0 7px;
+  padding: 0 8px;
   color: var(--bar-text);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 650;
   line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  text-shadow: var(--bar-shadow);
   white-space: nowrap;
+}
+
+.metric-bar.is-out .metric-bar-content {
+  color: var(--bar-out-text);
 }
 
 .metric-bar.unavailable .metric-bar-content {
@@ -306,7 +333,7 @@ body {
 
 .metric-bar-period {
   overflow: hidden;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   opacity: 0.92;
   text-overflow: ellipsis;
@@ -460,6 +487,16 @@ body {
 
 :root[data-mode="strip"] .widget-metrics.stacked .metric-bar-period {
   font-size: 9px;
+}
+
+:root[data-mode="strip"][data-bar-labels="reset"] .widget-metrics.single .metric-bar {
+  width: 94px;
+  min-width: 94px;
+}
+
+:root[data-mode="strip"][data-bar-labels="reset"] .widget-metrics.stacked .metric-bar {
+  width: 96px;
+  min-width: 96px;
 }
 
 :root[data-mode="strip"] .widget-empty {

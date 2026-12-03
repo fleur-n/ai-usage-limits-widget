@@ -106,6 +106,7 @@ let widgetPreferences = {
   hidden_providers: [],
   usage_display: "remaining",
   strip_style: "bars",
+  bar_label_mode: "period",
   antigravity_claude: false,
 };
 
@@ -451,6 +452,7 @@ function renderProviderControls(missingProviders) {
   panel.append(list);
   panel.append(renderUsageDisplay());
   panel.append(renderStripStyle());
+  panel.append(renderBarLabelMode());
   panel.append(renderAntigravityClaude());
   if (bridgePath && missingProviders.some(({ optional }) => optional)) {
     panel.append(renderBridgeHelp());
@@ -554,6 +556,55 @@ async function setStripStyle(style, input) {
   }
   render();
   document.querySelector(`[data-strip-style="${style}"]`)?.focus();
+}
+
+function renderBarLabelMode() {
+  const row = el("div", "usage-display-option");
+  const copy = el("span", "usage-display-copy");
+  copy.append(
+    el("strong", null, "Widget bar labels"),
+    el("span", null, "Show window period or time left until reset."),
+  );
+
+  const choices = el("div", "usage-display-choices");
+  choices.setAttribute("role", "radiogroup");
+  choices.setAttribute("aria-label", "Widget bar label mode");
+  for (const [mode, label] of [
+    ["period", "Window"],
+    ["reset", "Time left"],
+  ]) {
+    const choice = el("label", "usage-display-choice");
+    const input = el("input");
+    input.type = "radio";
+    input.name = "bar-label-mode";
+    input.value = mode;
+    input.checked = (widgetPreferences.bar_label_mode || "period") === mode;
+    input.dataset.barLabelMode = mode;
+    input.addEventListener("change", () => {
+      if (input.checked) void setBarLabelMode(mode, input);
+    });
+    choice.append(input, el("span", null, label));
+    choices.append(choice);
+  }
+  row.append(copy, choices);
+  return row;
+}
+
+async function setBarLabelMode(mode, input) {
+  try {
+    applyWidgetPreferences(await invoke("set_bar_label_mode", { mode }));
+  } catch (error) {
+    input.checked = false;
+    const current = document.querySelector(
+      `[data-bar-label-mode="${widgetPreferences.bar_label_mode || "period"}"]`,
+    );
+    if (current) current.checked = true;
+    input.title = `Could not change widget bar label mode: ${error}`;
+    input.focus();
+    return;
+  }
+  render();
+  document.querySelector(`[data-bar-label-mode="${mode}"]`)?.focus();
 }
 
 function renderAntigravityClaude() {

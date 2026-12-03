@@ -86,6 +86,24 @@ impl StripStyle {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum BarLabelMode {
+    #[default]
+    Period,
+    Reset,
+}
+
+impl BarLabelMode {
+    fn parse(mode: &str) -> Result<Self, String> {
+        match mode {
+            "period" => Ok(Self::Period),
+            "reset" => Ok(Self::Reset),
+            _ => Err(format!("unknown bar label mode: {mode}")),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct WidgetPreferences {
@@ -100,6 +118,7 @@ pub struct WidgetPreferences {
     pub hidden_providers: Vec<String>,
     pub usage_display: UsageDisplay,
     pub strip_style: StripStyle,
+    pub bar_label_mode: BarLabelMode,
     pub antigravity_claude: bool,
 }
 
@@ -423,8 +442,12 @@ fn prepare_document(window: &WebviewWindow, preferences: &WidgetPreferences) {
         StripStyle::Bars => "bars",
         StripStyle::Rings => "rings",
     };
+    let bar_labels = match preferences.bar_label_mode {
+        BarLabelMode::Period => "period",
+        BarLabelMode::Reset => "reset",
+    };
     let _ = window.eval(format!(
-        "document.documentElement.dataset.mode='{mode}';document.documentElement.dataset.locked='{}';document.documentElement.dataset.taskbarOverlay='{}';document.documentElement.dataset.stripStyle='{strip_style}';",
+        "document.documentElement.dataset.mode='{mode}';document.documentElement.dataset.locked='{}';document.documentElement.dataset.taskbarOverlay='{}';document.documentElement.dataset.stripStyle='{strip_style}';document.documentElement.dataset.barLabels='{bar_labels}';",
         preferences.locked,
         preferences.taskbar_overlay
     ));
@@ -556,6 +579,23 @@ pub fn set_strip_style(
     }
     let mut next = previous;
     next.strip_style = strip_style;
+    let preferences = state.replace(next)?;
+    emit_preferences(app, &preferences);
+    Ok(preferences)
+}
+
+pub fn set_bar_label_mode(
+    app: &AppHandle,
+    state: &WidgetState,
+    mode: &str,
+) -> Result<WidgetPreferences, String> {
+    let previous = state.snapshot()?;
+    let bar_label_mode = BarLabelMode::parse(mode)?;
+    if previous.bar_label_mode == bar_label_mode {
+        return Ok(previous);
+    }
+    let mut next = previous;
+    next.bar_label_mode = bar_label_mode;
     let preferences = state.replace(next)?;
     emit_preferences(app, &preferences);
     Ok(preferences)
@@ -886,6 +926,7 @@ mod tests {
             hidden_providers: Vec::new(),
             usage_display: UsageDisplay::Remaining,
             strip_style: StripStyle::Rings,
+            bar_label_mode: BarLabelMode::Reset,
             antigravity_claude: true,
         };
         let dashboard = preferences_for_mode(original.clone(), "dashboard").unwrap();
@@ -897,6 +938,7 @@ mod tests {
         assert!(dashboard.taskbar_overlay);
         assert_eq!(dashboard.usage_display, UsageDisplay::Remaining);
         assert_eq!(dashboard.strip_style, StripStyle::Rings);
+        assert_eq!(dashboard.bar_label_mode, BarLabelMode::Reset);
         assert!(dashboard.antigravity_claude);
 
         let widget = preferences_for_mode(original.clone(), "widget").unwrap();
@@ -943,7 +985,23 @@ mod tests {
         assert!(preferences.hidden_providers.is_empty());
         assert_eq!(preferences.usage_display, UsageDisplay::Remaining);
         assert_eq!(preferences.strip_style, StripStyle::Bars);
+        assert_eq!(preferences.bar_label_mode, BarLabelMode::Period);
         assert!(!preferences.antigravity_claude);
+    }
+
+    #[test]
+    fn bar_label_mode_accepts_only_persisted_modes() {
+        assert_eq!(BarLabelMode::parse("period").unwrap(), BarLabelMode::Period);
+        assert_eq!(BarLabelMode::parse("reset").unwrap(), BarLabelMode::Reset);
+        assert!(BarLabelMode::parse("other").is_err());
+
+        let original = WidgetPreferences {
+            bar_label_mode: BarLabelMode::Reset,
+            ..Default::default()
+        };
+        let json = serde_json::to_string(&original).unwrap();
+        let restored: WidgetPreferences = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored.bar_label_mode, BarLabelMode::Reset);
     }
 
     #[test]

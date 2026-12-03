@@ -213,6 +213,15 @@ fn set_strip_style(
 }
 
 #[tauri::command]
+fn set_bar_label_mode(
+    app: AppHandle,
+    state: State<'_, widget::WidgetState>,
+    mode: String,
+) -> Result<widget::WidgetPreferences, String> {
+    widget::set_bar_label_mode(&app, &state, &mode)
+}
+
+#[tauri::command]
 fn set_antigravity_claude(
     app: AppHandle,
     state: State<'_, widget::WidgetState>,
@@ -507,6 +516,7 @@ pub fn run() {
             set_provider_hidden,
             set_usage_display,
             set_strip_style,
+            set_bar_label_mode,
             set_antigravity_claude,
             open_dashboard
         ])

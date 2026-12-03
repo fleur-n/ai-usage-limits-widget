@@ -15,6 +15,7 @@ import {
 import {
   compactDurationLabel,
   compactProviderName,
+  compactResetTimeLabel,
   compactStripBarLabel,
   compactWindowLabel,
   displayedPercent,
@@ -22,6 +23,7 @@ import {
   usageDisplayLabel,
   visibleProviders,
   WIDGET_PROVIDERS,
+  widgetBarLabel,
   widgetWindowGroups,
   widgetWindows,
 } from "../src/widget-model.js";
@@ -164,9 +166,11 @@ test("widget shows Antigravity Gemini 5h+7d by default and splits Claude+GPT int
   assert.equal(enabledGroups.length, 2);
   assert.equal(enabledGroups[0].ringCode, "AG");
   assert.equal(enabledGroups[0].barPrefix, "G ");
+  assert.equal(enabledGroups[0].barScope, "Gemini");
   assert.deepEqual(enabledGroups[0].windows, [windows[1], windows[0]]);
   assert.equal(enabledGroups[1].ringCode, "AC");
   assert.equal(enabledGroups[1].barPrefix, "C ");
+  assert.equal(enabledGroups[1].barScope, "Claude");
   assert.deepEqual(enabledGroups[1].windows, [windows[3], windows[2]]);
   assert.deepEqual(widgetWindows("antigravity", windows, { antigravityClaude: true }), [
     windows[1],
@@ -283,4 +287,68 @@ test("widget hides unticked and unconfigured providers but keeps broken ones", (
     "grok",
   ]);
   assert.deepEqual(visibleProviders(WIDGET_PROVIDERS, {}, []), []);
+});
+
+test("compactResetTimeLabel formats time until reset cleanly", () => {
+  const now = 1_000_000;
+  assert.equal(compactResetTimeLabel(null, now), null);
+  assert.equal(compactResetTimeLabel(undefined, now), null);
+  assert.equal(compactResetTimeLabel(0, now), null);
+  assert.equal(compactResetTimeLabel(now - 5, now), "now");
+  assert.equal(compactResetTimeLabel(now, now), "now");
+  assert.equal(compactResetTimeLabel(now + 45, now), "<1m");
+  assert.equal(compactResetTimeLabel(now + 12 * 60, now), "12m");
+  assert.equal(compactResetTimeLabel(now + 3 * 3600, now), "3h");
+  assert.equal(compactResetTimeLabel(now + 3 * 3600 + 25 * 60, now), "3h 25m");
+  assert.equal(compactResetTimeLabel(now + 2 * 86_400, now), "2d");
+  assert.equal(compactResetTimeLabel(now + 4 * 86_400 + 11 * 3600, now), "4d 11h");
+});
+
+test("widgetBarLabel switches between fixed period and reset time with fallback", () => {
+  const now = 1_000_000;
+  const withReset = { label: "Weekly", window_seconds: 7 * 86_400, resets_at: now + 4 * 86_400 + 11 * 3600 };
+  const withoutReset = { label: "Weekly", window_seconds: 7 * 86_400 };
+  const scopedWithReset = {
+    label: "Session · Gemini",
+    window_seconds: 5 * 3600,
+    resets_at: now + 2 * 3600 + 15 * 60,
+  };
+  const scopedWithoutReset = { label: "Session · Gemini", window_seconds: 5 * 3600 };
+
+  assert.equal(widgetBarLabel(withReset, { mode: "period", nowSeconds: now }), "7d");
+  assert.equal(widgetBarLabel(withReset, { mode: "reset", nowSeconds: now }), "4d 11h");
+  assert.equal(widgetBarLabel(withoutReset, { mode: "reset", nowSeconds: now }), "7d");
+
+  assert.equal(
+    widgetBarLabel(scopedWithReset, { mode: "reset", scope: "Gemini", strip: false, nowSeconds: now }),
+    "Gemini · 2h 15m",
+  );
+  assert.equal(
+    widgetBarLabel(scopedWithoutReset, { mode: "reset", scope: "Gemini", strip: false, nowSeconds: now }),
+    "Gemini · 5h",
+  );
+
+  const claudeWithReset = {
+    label: "Weekly · Claude+GPT",
+    window_seconds: 7 * 86_400,
+    resets_at: now + 4 * 86_400 + 20 * 3600,
+  };
+  const claudeWithoutReset = { label: "Weekly · Claude+GPT", window_seconds: 7 * 86_400 };
+  assert.equal(
+    widgetBarLabel(claudeWithReset, { mode: "reset", scope: "Claude", strip: false, nowSeconds: now }),
+    "Claude · 4d 20h",
+  );
+  assert.equal(
+    widgetBarLabel(claudeWithoutReset, { mode: "reset", scope: "Claude", strip: false, nowSeconds: now }),
+    "Claude · 7d",
+  );
+
+  assert.equal(
+    widgetBarLabel(scopedWithReset, { mode: "reset", barPrefix: "G ", strip: true, nowSeconds: now }),
+    "G 2h 15m",
+  );
+  assert.equal(
+    widgetBarLabel(scopedWithoutReset, { mode: "reset", barPrefix: "G ", strip: true, nowSeconds: now }),
+    "G 5h",
+  );
 });

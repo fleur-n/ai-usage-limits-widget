@@ -1,7 +1,5 @@
 import {
-  compactDurationLabel,
   compactProviderName,
-  compactStripBarLabel,
   compactWindowLabel,
   displayedPercent,
   isKnownDurationLabel,
@@ -9,6 +7,7 @@ import {
   usageDisplayLabel,
   visibleProviders,
   WIDGET_PROVIDERS,
+  widgetBarLabel,
   widgetWindowGroups,
 } from "./widget-model.js";
 
@@ -36,6 +35,7 @@ let preferences = {
   hidden_providers: [],
   usage_display: "remaining",
   strip_style: "bars",
+  bar_label_mode: "period",
   antigravity_claude: false,
 };
 let resizeFrame = null;
@@ -285,33 +285,74 @@ function renderProvider(provider, quota) {
       missing.append(content);
       metrics.append(missing);
     } else if (preferences.strip) {
+      const labelMode = preferences.bar_label_mode || "period";
+      const now = nowSec();
       if (groups.length === 1 && groups[0].windows.length === 1) {
         const win = groups[0].windows[0];
         metrics.classList.add("single");
-        metrics.append(renderMetric(win, compactStripBarLabel(win, groups[0].barPrefix)));
+        metrics.append(
+          renderMetric(
+            win,
+            widgetBarLabel(win, {
+              mode: labelMode,
+              barPrefix: groups[0].barPrefix,
+              strip: true,
+              nowSeconds: now,
+            }),
+          ),
+        );
       } else {
         metrics.classList.add("stacked");
         for (const group of groups) {
           for (let i = 0; i < group.windows.length; i += 2) {
             const stack = el("div", "metric-stack");
             const first = group.windows[i];
-            stack.append(renderMetric(first, compactStripBarLabel(first, group.barPrefix)));
+            stack.append(
+              renderMetric(
+                first,
+                widgetBarLabel(first, {
+                  mode: labelMode,
+                  barPrefix: group.barPrefix,
+                  strip: true,
+                  nowSeconds: now,
+                }),
+              ),
+            );
             if (group.windows[i + 1]) {
               const second = group.windows[i + 1];
-              stack.append(renderMetric(second, compactStripBarLabel(second, group.barPrefix)));
+              stack.append(
+                renderMetric(
+                  second,
+                  widgetBarLabel(second, {
+                    mode: labelMode,
+                    barPrefix: group.barPrefix,
+                    strip: true,
+                    nowSeconds: now,
+                  }),
+                ),
+              );
             }
             metrics.append(stack);
           }
         }
       }
     } else {
+      const labelMode = preferences.bar_label_mode || "period";
+      const now = nowSec();
+      const grouped = groups.length > 1;
+      if (grouped) metrics.classList.add("grouped");
       for (const group of groups) {
+        const target = grouped ? el("div", "widget-metric-group") : metrics;
         for (const win of group.windows) {
-          const label = group.scope
-            ? `${group.scope} · ${compactDurationLabel(win)}`
-            : compactWindowLabel(win);
-          metrics.append(renderMetric(win, label));
+          const label = widgetBarLabel(win, {
+            mode: labelMode,
+            scope: group.barScope ?? group.scope,
+            strip: false,
+            nowSeconds: now,
+          });
+          target.append(renderMetric(win, label));
         }
+        if (grouped) metrics.append(target);
       }
     }
   }
@@ -373,10 +414,32 @@ function visibleChildrenWidth(node) {
   }, Math.max(0, children.length - 1) * gap);
 }
 
+function metricBarNaturalWidth(bar) {
+  const content = bar.querySelector(".metric-bar-content");
+  if (!content) return Math.max(bar.scrollWidth, Math.ceil(bar.getBoundingClientRect().width));
+  const style = getComputedStyle(content);
+  const gap = number(style.columnGap || style.gap);
+  const children = [...content.children].filter(
+    (child) => getComputedStyle(child).display !== "none",
+  );
+  const textWidth = children.reduce(
+    (total, child) => total + Math.ceil(child.scrollWidth),
+    Math.max(0, children.length - 1) * gap,
+  );
+  return Math.ceil(horizontalExtras(content) + textWidth + 2);
+}
+
 function metricsWidth(metrics) {
   const metricsStyle = getComputedStyle(metrics);
   const metricsNodes = [...metrics.children];
   if (metricsStyle.flexDirection === "column") {
+    const bars = metrics.querySelectorAll(".metric-bar");
+    if (bars.length) {
+      return [...bars].reduce(
+        (max, bar) => Math.max(max, Math.max(metricBarNaturalWidth(bar), 140)),
+        0,
+      );
+    }
     return metricsNodes.reduce(
       (max, node) =>
         Math.max(max, Math.max(node.scrollWidth, Math.ceil(node.getBoundingClientRect().width))),
@@ -456,6 +519,7 @@ function applyPreferences(next) {
   document.documentElement.dataset.mode = preferences.strip ? "strip" : "widget";
   document.documentElement.dataset.taskbarOverlay = preferences.taskbar_overlay.toString();
   document.documentElement.dataset.stripStyle = stripStyle;
+  document.documentElement.dataset.barLabels = preferences.bar_label_mode || "period";
   widgetEl.setAttribute(
     "aria-label",
     preferences.strip ? "AI quota strip" : "AI quota widget",

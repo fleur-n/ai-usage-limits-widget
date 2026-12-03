@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ---
 
+## v0.4.2 - 2026-12-03
+
+- **Light Mode Widget Readability (Tinted + Dark Ink)**: Replaced low-contrast white text on light tracks with soft pastel status fills (`#6ee7b7`, `#fcd34d`, `#fdba74`, `#fda4af`), subtle inset borders, and crisp dark slate (`#0f172a`) text across both filled and unfilled regions (plus high-contrast `0%` out styling).
+- **Unified Dashboard & Widget Theme**: Updated the main dashboard/config window (`src/styles.css`) in both Light and Dark themes to match the widget's neutral Windows 11 surfaces (`#f3f3f3` / `#1c1c1c`), slate typography, header surface, and status palette.
+- **Widget Bar Labels Setting (Window / Time Left)**: Added a persisted `Widget bar labels` option under **AI sources & display** (`set_bar_label_mode` / `bar_label_mode`) to switch widget & strip bar labels between fixed periods (`5h`, `7d`) and live time left until reset (`4d 20h`, `2h 15m`), falling back to fixed period labels when reset time is unknown.
+- **Desktop Widget Card Layout Polish**: Shortened Antigravity Claude+GPT bar labels to `Claude` (keeping `Claude+GPT` in tooltips), grouped multi-pool bar pairs visually, tightened the left provider column (`86px`), and measured unclipped bar content widths so long reset-time labels never truncate.
+
+---
+
 ## v0.4.1 - 2026-12-02
 
 - **Windows Text Size & Mixed-DPI Companion Sizing**: Resizes Desktop Widget and Strip using `PhysicalSize` scaled by `window.devicePixelRatio` (with live `dppx` change listener) and measures Strip/Widget heights dynamically so Windows Accessibility Text Size > 100% and mixed-DPI setups no longer clip content.

@@ -59,6 +59,36 @@ export function compactStripBarLabel(window_, barPrefix = "") {
   return compactDurationLabel(window_);
 }
 
+export function compactResetTimeLabel(resetsAt, nowSeconds = Math.floor(Date.now() / 1000)) {
+  if (typeof resetsAt !== "number" || !Number.isFinite(resetsAt) || resetsAt <= 0) return null;
+  const remaining = resetsAt - nowSeconds;
+  if (remaining <= 0) return "now";
+  const days = Math.floor(remaining / 86_400);
+  const hours = Math.floor((remaining % 86_400) / 3_600);
+  const minutes = Math.floor((remaining % 3_600) / 60);
+  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  if (minutes > 0) return `${minutes}m`;
+  return "<1m";
+}
+
+export function widgetBarLabel(window_, options = {}) {
+  const {
+    mode = "period",
+    barPrefix = "",
+    scope = null,
+    strip = false,
+    nowSeconds = Math.floor(Date.now() / 1000),
+  } = options;
+  const resetLabel = mode === "reset" ? compactResetTimeLabel(window_.resets_at, nowSeconds) : null;
+  if (strip) {
+    if (resetLabel) return barPrefix ? `${barPrefix}${resetLabel}` : resetLabel;
+    return compactStripBarLabel(window_, barPrefix);
+  }
+  if (resetLabel) return scope ? `${scope} · ${resetLabel}` : resetLabel;
+  return scope ? `${scope} · ${compactDurationLabel(window_)}` : compactWindowLabel(window_);
+}
+
 function sortByWindowDuration(windows) {
   return [...windows].sort((a, b) => {
     const aSec = typeof a.window_seconds === "number" ? a.window_seconds : Number.MAX_SAFE_INTEGER;
@@ -84,6 +114,7 @@ function antigravityGroups(windows = [], options = {}) {
       {
         id: "antigravity",
         scope: null,
+        barScope: null,
         ringCode: "AG",
         barPrefix: "",
         windows: sortByWindowDuration(windows),
@@ -106,6 +137,7 @@ function antigravityGroups(windows = [], options = {}) {
     return {
       id: `antigravity:${scope.toLowerCase()}`,
       scope,
+      barScope: isGemini ? "Gemini" : isClaude ? "Claude" : scope,
       ringCode: isGemini ? "AG" : isClaude ? "AC" : "A+",
       barPrefix: multiple ? (isGemini ? "G " : isClaude ? "C " : `${scope.slice(0, 1)} `) : "",
       windows: sortByWindowDuration(poolWindows),
@@ -123,6 +155,7 @@ export function widgetWindowGroups(providerId, windows = [], options = {}) {
     {
       id: providerId,
       scope: null,
+      barScope: null,
       ringCode: null,
       barPrefix: "",
       windows: selected,
