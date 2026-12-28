@@ -48,13 +48,19 @@ struct CachedPlan {
     session: u64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Endpoint {
+    port: u16,
+    tls: bool,
+}
+
 /// One running language server. `csrf` is the credential: it stays in memory,
 /// never reaches a log line and never reaches the snapshot.
 struct Candidate {
     pid: u32,
     csrf: String,
     enable_lsp: bool,
-    ports: Vec<u16>,
+    endpoints: Vec<Endpoint>,
 }
 
 struct ParsedCommandLine {
@@ -189,23 +195,61 @@ fn server_kind(exe_file: &[u16]) -> Option<ServerKind> {
 #[serde(rename_all = "camelCase")]
 struct HubRecord {
     pid: u32,
+    #[serde(default)]
     https_port: u16,
+    #[serde(default)]
+    http_port: u16,
     csrf_token: String,
 }
 
 impl HubRecord {
     fn into_candidate(self, pid: u32, ports: &[u16]) -> Option<Candidate> {
         // A record can outlive its server or its ports can be reused.
-        if self.pid != pid || !ports.contains(&self.https_port) || self.csrf_token.is_empty() {
+        if self.pid != pid || self.csrf_token.is_empty() {
+            return None;
+        }
+        // Antigravity hub <= 2.41.x exposes both HTTPS and HTTP listeners;
+        // 2.42.0+ sets `httpsPort: 0` and serves Connect RPC over plaintext
+        // loopback HTTP on `httpPort`. Prefer TLS when advertised and active,
+        // and fall back to HTTP on `127.0.0.1`.
+        let mut endpoints = Vec::new();
+        if self.https_port != 0 && ports.contains(&self.https_port) {
+            endpoints.push(Endpoint {
+                port: self.https_port,
+                tls: true,
+            });
+        }
+        if self.http_port != 0 && ports.contains(&self.http_port) {
+            endpoints.push(Endpoint {
+                port: self.http_port,
+                tls: false,
+            });
+        }
+        if endpoints.is_empty() {
             return None;
         }
         Some(Candidate {
             pid: self.pid,
             csrf: self.csrf_token,
             enable_lsp: false,
-            ports: vec![self.https_port],
+            endpoints,
         })
     }
+}
+
+/// Build the endpoints to probe for an IDE language server: try TLS across its
+/// listening ports first (matching legacy builds), then plaintext HTTP on the
+/// same ports in case newer builds disable loopback TLS like the desktop hub.
+fn ide_endpoints(ports: &[u16]) -> Vec<Endpoint> {
+    let bounded = &ports[..ports.len().min(MAX_PORTS_PER_PROCESS)];
+    let mut endpoints = Vec::with_capacity(bounded.len() * 2);
+    for &port in bounded {
+        endpoints.push(Endpoint { port, tls: true });
+    }
+    for &port in bounded {
+        endpoints.push(Endpoint { port, tls: false });
+    }
+    endpoints
 }
 
 /// `--flag value` or `--flag=value`. Whole-token comparison, so
@@ -273,7 +317,8 @@ mod discovery {
     };
 
     use super::{
-        parse_cmdline, server_kind, Candidate, HubRecord, ServerKind, MAX_COMMAND_LINE_CHARS,
+        ide_endpoints, parse_cmdline, server_kind, Candidate, HubRecord, ServerKind,
+        MAX_COMMAND_LINE_CHARS,
     };
 
     /// `GetExtendedTcpTable` takes the address family as a bare integer; this
@@ -300,7 +345,7 @@ mod discovery {
                     pid,
                     csrf: parsed.csrf,
                     enable_lsp: parsed.enable_lsp,
-                    ports: listening_ports(pid),
+                    endpoints: ide_endpoints(&listening_ports(pid)),
                 })
             })
             .collect();
@@ -310,7 +355,7 @@ mod discovery {
     fn hub_candidate(pid: u32) -> Option<Candidate> {
         let dir = dirs::home_dir()?.join(".gemini/antigravity/daemon");
         let ports = listening_ports(pid);
-        // The hub names its record after the HTTP port but the deck uses HTTPS.
+        // The hub names its record after the HTTP port (`hub_<httpPort>.json`).
         ports.iter().find_map(|port| {
             let bytes = std::fs::read(dir.join(format!("hub_{port}.json"))).ok()?;
             let hub: HubRecord = serde_json::from_slice(&bytes).ok()?;
@@ -483,19 +528,23 @@ fn local_client() -> Result<reqwest::Client, String> {
         .map_err(|error| format!("could not build HTTP client: {error}"))
 }
 
-fn rpc_url(port: u16, rpc: &str) -> String {
-    format!("https://127.0.0.1:{port}/{SERVICE_PATH}/{rpc}")
+fn rpc_url(endpoint: Endpoint, rpc: &str) -> String {
+    let scheme = if endpoint.tls { "https" } else { "http" };
+    format!(
+        "{scheme}://127.0.0.1:{}/{SERVICE_PATH}/{rpc}",
+        endpoint.port
+    )
 }
 
 async fn call(
     client: &reqwest::Client,
-    port: u16,
+    endpoint: Endpoint,
     csrf: &str,
     rpc: &str,
     body: &'static str,
 ) -> Result<reqwest::Response, Failure> {
     let response = client
-        .post(rpc_url(port, rpc))
+        .post(rpc_url(endpoint, rpc))
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .header("Connect-Protocol-Version", "1")
         .header("X-Codeium-Csrf-Token", csrf)
@@ -512,8 +561,12 @@ async fn call(
     }
 }
 
-async fn summary(client: &reqwest::Client, port: u16, csrf: &str) -> Result<Summary, Failure> {
-    let response = call(client, port, csrf, "RetrieveUserQuotaSummary", "{}").await?;
+async fn summary(
+    client: &reqwest::Client,
+    endpoint: Endpoint,
+    csrf: &str,
+) -> Result<Summary, Failure> {
+    let response = call(client, endpoint, csrf, "RetrieveUserQuotaSummary", "{}").await?;
     let body: SummaryResponse = response
         .json()
         .await
@@ -540,8 +593,8 @@ fn plan_from(status: &UserStatusResponse) -> Option<String> {
 }
 
 /// Never fails the card: the plan is a label on an otherwise complete reading.
-async fn fetch_plan(client: &reqwest::Client, port: u16, csrf: &str) -> Option<String> {
-    let response = call(client, port, csrf, "GetUserStatus", USER_STATUS_BODY)
+async fn fetch_plan(client: &reqwest::Client, endpoint: Endpoint, csrf: &str) -> Option<String> {
+    let response = call(client, endpoint, csrf, "GetUserStatus", USER_STATUS_BODY)
         .await
         .ok()?;
     let status: UserStatusResponse = response.json().await.ok()?;
@@ -554,7 +607,7 @@ fn session_fingerprint(csrf: &str) -> u64 {
     hasher.finish()
 }
 
-async fn plan(client: &reqwest::Client, port: u16, csrf: &str) -> Option<String> {
+async fn plan(client: &reqwest::Client, endpoint: Endpoint, csrf: &str) -> Option<String> {
     let session = session_fingerprint(csrf);
     // Read and release the lock before any await — a MutexGuard must not be
     // held across one.
@@ -574,7 +627,7 @@ async fn plan(client: &reqwest::Client, port: u16, csrf: &str) -> Option<String>
         }
     }
 
-    let fetched = fetch_plan(client, port, csrf).await;
+    let fetched = fetch_plan(client, endpoint, csrf).await;
     if let Ok(mut guard) = PLAN_CACHE.lock() {
         *guard = Some(CachedPlan {
             plan: fetched.clone(),
@@ -785,9 +838,11 @@ async fn try_fetch() -> ProviderQuota {
     let mut last_failure = None;
     let mut unsupported = false;
     for candidate in &candidates {
-        for &port in candidate.ports.iter().take(MAX_PORTS_PER_PROCESS) {
-            match summary(&client, port, &candidate.csrf).await {
-                Ok(summary) => return live_quota(&client, port, &candidate.csrf, &summary).await,
+        for &endpoint in &candidate.endpoints {
+            match summary(&client, endpoint, &candidate.csrf).await {
+                Ok(summary) => {
+                    return live_quota(&client, endpoint, &candidate.csrf, &summary).await
+                }
                 Err(Failure::Unsupported) => {
                     unsupported = true;
                 }
@@ -810,7 +865,7 @@ async fn try_fetch() -> ProviderQuota {
 
 async fn live_quota(
     client: &reqwest::Client,
-    port: u16,
+    endpoint: Endpoint,
     csrf: &str,
     summary: &Summary,
 ) -> ProviderQuota {
@@ -819,7 +874,7 @@ async fn live_quota(
         return no_model_quota();
     }
     // Only after the summary succeeded, and only for the label.
-    let plan = plan(client, port, csrf).await;
+    let plan = plan(client, endpoint, csrf).await;
     // Best-effort and quota-only. A cache write failure must never hide a live
     // reading, and neither the CSRF token nor the raw response reaches this file.
     let _ = write_snapshot(&plan, &windows);
@@ -855,7 +910,7 @@ mod tests {
             pid,
             csrf: CSRF.to_string(),
             enable_lsp,
-            ports: vec![],
+            endpoints: vec![],
         }
     }
 
@@ -959,18 +1014,100 @@ mod tests {
     }
 
     #[test]
-    fn hub_record_requires_a_running_hub_that_owns_the_https_port() {
-        let record = || {
+    fn hub_record_prefers_https_and_falls_back_to_http_when_https_is_disabled() {
+        let both = || {
             serde_json::from_str::<HubRecord>(
                 r#"{"pid":42,"httpPort":5000,"httpsPort":5001,"csrfToken":"test-token"}"#,
             )
             .unwrap()
         };
-        assert!(record().into_candidate(41, &[5001]).is_none());
-        assert!(record().into_candidate(42, &[5000]).is_none());
-        let candidate = record().into_candidate(42, &[5000, 5001]).unwrap();
-        assert_eq!(candidate.ports, [5001]);
+        assert!(both().into_candidate(41, &[5000, 5001]).is_none());
+        assert!(both().into_candidate(42, &[9999]).is_none());
+        let candidate = both().into_candidate(42, &[5000, 5001]).unwrap();
+        assert_eq!(
+            candidate.endpoints,
+            [
+                Endpoint {
+                    port: 5001,
+                    tls: true
+                },
+                Endpoint {
+                    port: 5000,
+                    tls: false
+                }
+            ]
+        );
         assert_eq!(candidate.csrf, "test-token");
+
+        // Antigravity hub 2.42.0+ sets httpsPort: 0 and serves HTTP only.
+        let http_only = serde_json::from_str::<HubRecord>(
+            r#"{"pid":48868,"httpsPort":0,"httpPort":55855,"lsVersion":"2.43.1","csrfToken":"test-token","subclientType":"hub"}"#,
+        )
+        .unwrap();
+        let candidate = http_only.into_candidate(48868, &[50818, 55855]).unwrap();
+        assert_eq!(
+            candidate.endpoints,
+            [Endpoint {
+                port: 55855,
+                tls: false
+            }]
+        );
+
+        // Omitting httpsPort altogether behaves the same as httpsPort: 0.
+        let omitted_https = serde_json::from_str::<HubRecord>(
+            r#"{"pid":48868,"httpPort":55855,"csrfToken":"test-token"}"#,
+        )
+        .unwrap();
+        let candidate = omitted_https.into_candidate(48868, &[55855]).unwrap();
+        assert_eq!(
+            candidate.endpoints,
+            [Endpoint {
+                port: 55855,
+                tls: false
+            }]
+        );
+    }
+
+    #[test]
+    fn ide_endpoints_try_tls_before_plaintext_and_cap_port_count() {
+        let endpoints = ide_endpoints(&[50001, 50002, 50003, 50004, 50005]);
+        assert_eq!(
+            endpoints,
+            [
+                Endpoint {
+                    port: 50001,
+                    tls: true
+                },
+                Endpoint {
+                    port: 50002,
+                    tls: true
+                },
+                Endpoint {
+                    port: 50003,
+                    tls: true
+                },
+                Endpoint {
+                    port: 50004,
+                    tls: true
+                },
+                Endpoint {
+                    port: 50001,
+                    tls: false
+                },
+                Endpoint {
+                    port: 50002,
+                    tls: false
+                },
+                Endpoint {
+                    port: 50003,
+                    tls: false
+                },
+                Endpoint {
+                    port: 50004,
+                    tls: false
+                },
+            ]
+        );
     }
 
     #[test]
@@ -1167,8 +1304,24 @@ mod tests {
     #[test]
     fn requests_target_loopback_only() {
         assert_eq!(
-            rpc_url(51_887, "RetrieveUserQuotaSummary"),
+            rpc_url(
+                Endpoint {
+                    port: 51_887,
+                    tls: true
+                },
+                "RetrieveUserQuotaSummary"
+            ),
             "https://127.0.0.1:51887/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
+        );
+        assert_eq!(
+            rpc_url(
+                Endpoint {
+                    port: 55_855,
+                    tls: false
+                },
+                "RetrieveUserQuotaSummary"
+            ),
+            "http://127.0.0.1:55855/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
         );
     }
 

@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ---
 
+## v0.4.3 - 2026-12-29
+
+- **Antigravity Hub HTTP Support (v2.42.0+ Fix)**: Fixed Antigravity quota detection for Antigravity App `2.42.0+`, where `hub_*.json` sets `httpsPort: 0` and serves Connect RPC over loopback HTTP (`httpPort`). Discovery now prefers `httpsPort` when active and falls back to `http://127.0.0.1:<httpPort>` (with loopback HTTP fallback for IDE servers as well).
+- **Quiet In-App Update Checker & Installer**: Added an unobtrusive **Check for updates** control in the dashboard footer (with a silent background check on startup and once per 24 hours, no popups). When a newer GitHub Release is available, it switches to **Update to vX.Y.Z** to download and launch the NSIS installer (or open the release page for portable builds).
+- **Repository Link Fix**: Updated the dashboard footer `GitHub Repo` link and Cargo package metadata to point to `fleur-n/ai-usage-limits-widget`.
+
+---
+
 ## v0.4.2 - 2026-12-03
 
 - **Light Mode Widget Readability (Tinted + Dark Ink)**: Replaced low-contrast white text on light tracks with soft pastel status fills (`#6ee7b7`, `#fcd34d`, `#fdba74`, `#fda4af`), subtle inset borders, and crisp dark slate (`#0f172a`) text across both filled and unfilled regions (plus high-contrast `0%` out styling).

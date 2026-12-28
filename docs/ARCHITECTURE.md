@@ -669,7 +669,7 @@ Antigravity uses a per-launch CSRF token. The deck reads it from the running
 app's hub record or the older IDE server's command line on each poll.
 
 ```
-POST https://127.0.0.1:<port>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary
+POST http(s)://127.0.0.1:<port>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary
 Content-Type: application/json
 Connect-Protocol-Version: 1
 X-Codeium-Csrf-Token: <csrf_token>
@@ -678,14 +678,18 @@ X-Codeium-Csrf-Token: <csrf_token>
 ```
 
 **Verified on 2026-08-21** against Antigravity IDE `1.107.0` (`ideVersion 2.5.5`)
-on a Google AI Pro account.
+on a Google AI Pro account, and re-verified on **2026-12-29** against
+Antigravity App `2.43.1` (HTTP-only hub).
 
 ### Finding the server
 
 The Windows app runs `language_server.exe` and publishes a per-user record in
-`~/.gemini/antigravity/daemon/hub_*.json`. The deck uses the advertised HTTPS
-port after checking that the record's PID belongs to a running hub process
-and owns that listener. Stale records are skipped.
+`~/.gemini/antigravity/daemon/hub_*.json`. Older hub builds (`<= 2.41.1`)
+advertised both `httpsPort` and `httpPort`; starting in `2.42.0`, the hub sets
+`httpsPort: 0` and listens on loopback HTTP only (`httpPort`). The deck prefers
+`httpsPort` when non-zero and falls back to `httpPort` over `http://127.0.0.1`,
+after checking that the record's PID belongs to a running hub process and owns
+that listener. Stale records are skipped.
 
 The IDE spawns `language_server_windows_x64.exe` (`language_server_windows_arm.exe`
 on ARM) with, among others, `--csrf_token <uuid>` and `--app_data_dir antigravity-ide`.
@@ -701,12 +705,13 @@ One IDE runs more than one language server: a global one owned by the main IDE
 process, and one per workspace window carrying `--enable_lsp`, `--workspace_id`
 and `--parent_pipe_path`. Both answer the same quota for the same account, so
 the deck prefers the process without `--enable_lsp` and falls back to the rest.
-Each process listens on two loopback ports: the lower one speaks TLS with a
-certificate bundled in the binary (`CN=localhost`, SAN `127.0.0.1`, self-signed),
-the next one is a cleartext twin of the same API. The LSP-enabled process adds
-a third socket that is not the Connect API. The deck speaks HTTPS only, through
-a client built inside `antigravity.rs` that accepts the self-signed certificate
-and can only ever be pointed at `127.0.0.1`.
+Each process listens on loopback ports: legacy builds expose TLS on the lower
+port with a self-signed certificate bundled in the binary (`CN=localhost`, SAN
+`127.0.0.1`) and a cleartext twin next to it, while newer hub builds (`2.42.0+`)
+serve cleartext HTTP only. The LSP-enabled process adds a third socket that is
+not the Connect API. The deck tries HTTPS first and falls back to HTTP, through
+a client built inside `antigravity.rs` that accepts the self-signed certificate,
+disables proxies and redirects, and can only ever be pointed at `127.0.0.1`.
 
 Discovery uses Win32 directly — a Toolhelp32 snapshot, the process's PEB for
 its command line, and `GetExtendedTcpTable` for its listeners — and repeats on

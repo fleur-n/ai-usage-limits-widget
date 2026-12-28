@@ -13,6 +13,7 @@ mod quota;
 mod startup;
 #[cfg(target_os = "windows")]
 mod taskbar_overlay;
+mod updater;
 mod widget;
 
 use quota::ProviderQuota;
@@ -78,6 +79,16 @@ async fn antigravity_quota() -> ProviderQuota {
 #[tauri::command]
 fn system_activity() -> activity::SystemActivity {
     activity::snapshot()
+}
+
+#[tauri::command]
+async fn check_for_updates() -> Result<updater::UpdateInfo, String> {
+    updater::check().await
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<String, String> {
+    updater::install(&app).await
 }
 
 /// The folder the user points `Load unpacked` at. Surfaced so the setup panel
@@ -503,6 +514,8 @@ pub fn run() {
             grok_quota,
             grok_bot_quota,
             antigravity_quota,
+            check_for_updates,
+            install_update,
             system_activity,
             bridge_dir,
             reveal_bridge_dir,

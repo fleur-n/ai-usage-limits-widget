@@ -98,6 +98,14 @@ const countdownEl = document.getElementById("countdown");
 const widgetModeEl = document.getElementById("widget-mode");
 const stripModeEl = document.getElementById("strip-mode");
 const themeEl = document.getElementById("theme");
+const appVersionEl = document.getElementById("app-version");
+const updateActionEl = document.getElementById("update-action");
+
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+let availableUpdate = null;
+let updateBusy = false;
+let lastUpdateCheckAt = 0;
+let updateStatusResetTimer = null;
 
 let widgetPreferences = {
   visible: false,
@@ -1038,10 +1046,107 @@ function resumeProviders() {
   );
 }
 
+function renderUpdateButton(overrideLabel = null, overrideTitle = null) {
+  if (!updateActionEl) return;
+  if (overrideLabel !== null) {
+    updateActionEl.textContent = overrideLabel;
+    updateActionEl.title = overrideTitle ?? "";
+    updateActionEl.disabled = updateBusy;
+    updateActionEl.classList.toggle("is-available", Boolean(availableUpdate));
+    return;
+  }
+  if (availableUpdate?.update_available) {
+    updateActionEl.textContent = `Update to v${availableUpdate.latest_version}`;
+    updateActionEl.title =
+      availableUpdate.is_portable || !availableUpdate.installer_url
+        ? `Open GitHub Releases to download v${availableUpdate.latest_version}`
+        : `Download and launch the v${availableUpdate.latest_version} installer`;
+    updateActionEl.disabled = updateBusy;
+    updateActionEl.classList.add("is-available");
+    return;
+  }
+  updateActionEl.textContent = "Check for updates";
+  updateActionEl.title = "Check GitHub Releases for a newer version";
+  updateActionEl.disabled = updateBusy;
+  updateActionEl.classList.remove("is-available");
+}
+
+async function checkForUpdates({ quiet = false } = {}) {
+  if (updateBusy || !updateActionEl) return;
+  clearTimeout(updateStatusResetTimer);
+  updateBusy = true;
+  if (!quiet) renderUpdateButton("Checking…", "Checking GitHub Releases…");
+
+  try {
+    const info = await invoke("check_for_updates");
+    lastUpdateCheckAt = Date.now();
+    if (appVersionEl && info?.current_version) {
+      appVersionEl.textContent = `v${info.current_version}`;
+    }
+    availableUpdate = info?.update_available ? info : null;
+    updateBusy = false;
+    if (availableUpdate) {
+      renderUpdateButton();
+    } else if (!quiet) {
+      renderUpdateButton("Up to date", `v${info.current_version} is the latest release`);
+      updateStatusResetTimer = setTimeout(() => renderUpdateButton(), 5_000);
+    } else {
+      renderUpdateButton();
+    }
+  } catch (error) {
+    updateBusy = false;
+    if (quiet) {
+      renderUpdateButton();
+    } else {
+      renderUpdateButton("Check failed", String(error));
+      updateStatusResetTimer = setTimeout(() => renderUpdateButton(), 5_000);
+    }
+  }
+}
+
+async function runUpdateInstall() {
+  if (updateBusy || !availableUpdate) return;
+  clearTimeout(updateStatusResetTimer);
+  updateBusy = true;
+  const opensBrowser = availableUpdate.is_portable || !availableUpdate.installer_url;
+  renderUpdateButton(
+    opensBrowser ? "Opening…" : "Downloading…",
+    opensBrowser
+      ? `Opening v${availableUpdate.latest_version} release page…`
+      : `Downloading v${availableUpdate.latest_version} installer…`,
+  );
+
+  try {
+    await invoke("install_update");
+    updateBusy = false;
+    renderUpdateButton();
+  } catch (error) {
+    updateBusy = false;
+    renderUpdateButton("Update failed", `${error} — click to retry`);
+  }
+}
+
+updateActionEl?.addEventListener("click", () => {
+  if (availableUpdate?.update_available) {
+    void runUpdateInstall();
+  } else {
+    void checkForUpdates({ quiet: false });
+  }
+});
+
+// Quietly check for a newer GitHub Release after startup so initial quota
+// fetches are never delayed, with no popups or notifications.
+setTimeout(() => {
+  void checkForUpdates({ quiet: true });
+}, 5_000);
+
 function refreshAfterReveal() {
   if (document.hidden) return;
   if (missedRefreshCycle(Date.now(), nextRefreshAt, POLL_MS)) deferClaudeAfterResume();
   void refresh(resumeProviders(), { markUpdated: false });
+  if (lastUpdateCheckAt && Date.now() - lastUpdateCheckAt >= UPDATE_CHECK_INTERVAL_MS) {
+    void checkForUpdates({ quiet: true });
+  }
 }
 
 document.addEventListener("visibilitychange", refreshAfterReveal);

@@ -1,10 +1,10 @@
 [package]
 name = "ai-quota-deck"
-version = "0.4.2"
+version = "0.4.3"
 description = "Windows tray dashboard for Claude, Codex, Antigravity, Gemini, Grok, and Grok Bot subscription quota."
 authors = ["Joshua Wang"]
 license = "MIT"
-repository = "https://github.com/JoshuaWang2211/ai-quota-deck"
+repository = "https://github.com/fleur-n/ai-usage-limits-widget"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
