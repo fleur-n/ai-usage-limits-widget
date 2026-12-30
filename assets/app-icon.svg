@@ -1,29 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <title>AI Quota Deck Q Gauge</title>
-  <g fill="none" stroke-linecap="round">
-    <circle
-      cx="128"
-      cy="128"
-      r="82"
-      stroke="#16324f"
-      stroke-width="36"
-      stroke-dasharray="105 24"
-      transform="rotate(-90 128 128)"
-    />
-    <circle
-      cx="128"
-      cy="128"
-      r="82"
-      stroke="#3498db"
-      stroke-width="24"
-      stroke-dasharray="105 24"
-      transform="rotate(-90 128 128)"
-    />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="AI Usage Limits Widget logo">
+  <defs>
+    <linearGradient id="bg" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1f2530" />
+      <stop offset="100%" stop-color="#11151b" />
+    </linearGradient>
+    <linearGradient id="ring-outer" x1="44" y1="44" x2="212" y2="212" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <linearGradient id="ring-inner" x1="78" y1="78" x2="178" y2="178" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f97316" />
+    </linearGradient>
+  </defs>
 
-    <path d="M151 151 207 207" stroke="#16324f" stroke-width="36" />
-    <path d="M151 151 207 207" stroke="#f1c40f" stroke-width="22" />
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)" stroke="#313948" stroke-width="5" />
 
-    <path d="M174 68 194 48" stroke="#16324f" stroke-width="26" />
-    <path d="M174 68 194 48" stroke="#f1c40f" stroke-width="14" />
-  </g>
+  <!-- Outer quota ring (5h / primary pool) -->
+  <circle cx="128" cy="128" r="84" fill="none" stroke="#2a313e" stroke-width="24" />
+  <circle
+    cx="128"
+    cy="128"
+    r="84"
+    fill="none"
+    stroke="url(#ring-outer)"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-dasharray="405 528"
+    transform="rotate(-90 128 128)"
+  />
+
+  <!-- Inner quota ring (7d / secondary pool) -->
+  <circle cx="128" cy="128" r="50" fill="none" stroke="#252c38" stroke-width="22" />
+  <circle
+    cx="128"
+    cy="128"
+    r="50"
+    fill="none"
+    stroke="url(#ring-inner)"
+    stroke-width="22"
+    stroke-linecap="round"
+    stroke-dasharray="186 315"
+    transform="rotate(-90 128 128)"
+  />
+
+  <!-- Center AI sparkle -->
+  <path
+    d="M128 106 C129.8 119.5 136.5 126.2 150 128 C136.5 129.8 129.8 136.5 128 150 C126.2 136.5 119.5 129.8 106 128 C119.5 126.2 126.2 119.5 128 106 Z"
+    fill="#f8fafc"
+  />
 </svg>
